@@ -40,6 +40,8 @@ int main(int argc, const char *argv[]) {
 
     printf("Connected");
 
+    close(sockfd);
+
     break;
   }
 
