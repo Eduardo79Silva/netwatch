@@ -3,17 +3,16 @@
 #include <cstring>
 #include <netdb.h>
 #include <netinet/in.h>
-#include <string>
 #include <sys/socket.h>
 #include <sys/types.h>
+#include <unistd.h>
 
 int main(int argc, const char *argv[]) {
-  struct addrinfo hints, *res, *p;
-  int status;
-  char ipstr[INET6_ADDRSTRLEN];
+  struct addrinfo hints, *servinfo, *p;
+  int rv;
 
-  if (argc != 2) {
-    fprintf(stderr, "usage: showip hostname\n");
+  if (argc != 3) {
+    fprintf(stderr, "usage: netwatch hostname port\n");
     return 1;
   }
 
@@ -21,31 +20,32 @@ int main(int argc, const char *argv[]) {
   hints.ai_family = AF_UNSPEC;
   hints.ai_socktype = SOCK_STREAM;
 
-  if ((status = getaddrinfo(argv[1], NULL, &hints, &res)) != 0) {
-    fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(status));
+  if ((rv = getaddrinfo(argv[1], argv[2], &hints, &servinfo)) != 0) {
+    fprintf(stderr, "getaddrinfo: %s\n", gai_strerror(rv));
+    return 1;
   }
 
-  printf("IP addresses for %s:\n\n", argv[1]);
-
-  for (p = res; p != NULL; p = p->ai_next) {
-    void *addr;
-    std::string ipver;
-
-    if (p->ai_family == AF_INET) {
-      struct sockaddr_in *ipv4;
-      ipv4 = (struct sockaddr_in *)p->ai_addr;
-      addr = &(ipv4->sin_addr);
-      ipver = "IPv4";
+  for (p = servinfo; p != NULL; p = p->ai_next) {
+    int sockfd;
+    if ((sockfd = socket(p->ai_family, p->ai_socktype, p->ai_protocol)) == -1) {
+      perror("socket");
+      continue;
     }
 
-    if (p->ai_family == AF_INET6) {
-      struct sockaddr_in6 *ipv6;
-      ipv6 = (struct sockaddr_in6 *)p->ai_addr;
-      addr = &(ipv6->sin6_addr);
-      ipver = "IPv6";
+    if (connect(sockfd, p->ai_addr, p->ai_addrlen) == -1) {
+      perror("connect");
+      close(sockfd);
+      continue;
     }
 
-    inet_ntop(p->ai_family, addr, ipstr, sizeof ipstr);
-    printf("\t%s: %s\n", ipver.c_str(), ipstr);
+    printf("Connected");
+
+    break;
   }
+
+  if (p == NULL) {
+    fprintf(stderr, "failed to connect\n");
+  }
+
+  freeaddrinfo(servinfo);
 }
